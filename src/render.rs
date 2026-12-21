@@ -207,8 +207,18 @@ fn append_text(s: &mut String, bible: &Bible, colors: &[String]) {
 // ---------------------------------------------------------------------------
 // Rasterization
 // ---------------------------------------------------------------------------
-fn svg_to_pixmap(svg: &str, scale: f64, opt: &usvg::Options) -> Result<tiny_skia::Pixmap> {
-    let tree = usvg::Tree::from_data(svg.as_bytes(), opt).context("parsing generated SVG")?;
+fn svg_to_pixmap(
+    svg: &str,
+    scale: f64,
+    opt: &usvg::Options,
+    fonts: &usvg::FontdbResolver,
+) -> Result<tiny_skia::Pixmap> {
+    let resolvers = usvg::Resolvers {
+        font: fonts,
+        ..usvg::Resolvers::default()
+    };
+    let tree =
+        usvg::Tree::from_data(svg.as_bytes(), opt, &resolvers).context("parsing generated SVG")?;
     let size = tree
         .size()
         .to_int_size()
@@ -225,15 +235,17 @@ fn svg_to_pixmap(svg: &str, scale: f64, opt: &usvg::Options) -> Result<tiny_skia
     Ok(pixmap)
 }
 
-/// usvg options backed by the host's installed fonts (no font is bundled). The
+/// usvg options and the host's installed fonts (no font is bundled). The
 /// ring/title `<text>` carries no `font-family`, so usvg falls back to
 /// `font_family` — set here to the first common sans-serif that is installed.
-fn text_options() -> usvg::Options<'static> {
-    let mut opt = usvg::Options::default();
-    let db = opt.fontdb_mut();
+fn text_options() -> (usvg::Options, usvg::FontdbResolver) {
+    let mut db = fontdb::Database::new();
     db.load_system_fonts();
-    opt.font_family = pick_sans_family(db);
-    opt
+    let opt = usvg::Options {
+        font_family: pick_sans_family(&db),
+        ..usvg::Options::default()
+    };
+    (opt, usvg::FontdbResolver::new(|| db))
 }
 
 fn pick_sans_family(db: &fontdb::Database) -> String {
@@ -322,7 +334,8 @@ pub fn render_static(
         println!("      wrote {}", svg_path.display());
     }
     if write_png {
-        let pm = svg_to_pixmap(&svg, 1.0, &text_options())?;
+        let (opt, fonts) = text_options();
+        let pm = svg_to_pixmap(&svg, 1.0, &opt, &fonts)?;
         pm.save_png(png_path)
             .with_context(|| format!("writing {}", png_path.display()))?;
         println!(
@@ -340,12 +353,12 @@ pub fn render_static(
 pub fn render_png_sm(bible: &Bible, png_path: &Path) -> Result<()> {
     println!("[5/7] Rendering small README thumbnail ...");
     let svg = build_svg(bible, true);
-    let opt = text_options();
+    let (opt, fonts) = text_options();
     let budget = cfg::PNG_SM_MAX_BYTES;
     let mut fallback: Option<(f64, Vec<u8>)> = None;
     for &dpi in &cfg::PNG_SM_DPIS {
         let scale = dpi / cfg::DPI;
-        let pm = svg_to_pixmap(&svg, scale, &opt)?;
+        let pm = svg_to_pixmap(&svg, scale, &opt, &fonts)?;
         let cropped = crop_nonwhite(&pm, (0.10 * dpi).round() as u32);
         let bytes = cropped.encode_png().context("encoding thumbnail PNG")?;
         if bytes.len() <= budget {
@@ -388,9 +401,14 @@ pub fn render_html(bible: &Bible, html_path: &Path) -> Result<()> {
 
     // clean, label-free background for crisp overlay labels (no text -> no fonts)
     let bg_svg = build_svg(bible, false);
-    let bg_png = svg_to_pixmap(&bg_svg, 200.0 / cfg::DPI, &usvg::Options::default())?
-        .encode_png()
-        .context("encoding HTML background PNG")?;
+    let bg_png = svg_to_pixmap(
+        &bg_svg,
+        200.0 / cfg::DPI,
+        &usvg::Options::default(),
+        &usvg::FontdbResolver::default(),
+    )?
+    .encode_png()
+    .context("encoding HTML background PNG")?;
     let bg_b64 = base64::engine::general_purpose::STANDARD.encode(&bg_png);
 
     // interactive Old<->New chords with tooltips
@@ -565,3 +583,17 @@ const HTML_TEMPLATE: &str = r#"<!DOCTYPE html>
 </body>
 </html>
 "#;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Without a font, usvg drops `<text>` and reports no error.
+    #[test]
+    fn text_is_drawn_with_an_installed_font() {
+        let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" width="100" height="40"><text x="5" y="30" font-size="30">Aa</text></svg>"#;
+        let (opt, fonts) = text_options();
+        let pm = svg_to_pixmap(svg, 1.0, &opt, &fonts).unwrap();
+        assert!(pm.pixels().iter().any(|p| p.red() < 128));
+    }
+}
