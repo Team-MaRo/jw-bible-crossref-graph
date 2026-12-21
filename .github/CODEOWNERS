@@ -4,7 +4,8 @@
 * @D3strukt0r
 
 # What Dependabot updates: the bot in @Team-MaRo/CI approves those pull requests, and its approval has to count.
-/.github/workflows/ @D3strukt0r @Team-MaRo/CI
-/.devcontainer/ @D3strukt0r @Team-MaRo/CI
-/Cargo.toml @D3strukt0r @Team-MaRo/CI
-/Cargo.lock @D3strukt0r @Team-MaRo/CI
+# Only the bot owns them, so an update merged automatically asks no person; one that waits asks the `*` owner.
+/.github/workflows/ @Team-MaRo/CI
+/.devcontainer/ @Team-MaRo/CI
+/Cargo.toml @Team-MaRo/CI
+/Cargo.lock @Team-MaRo/CI
