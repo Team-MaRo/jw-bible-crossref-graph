@@ -1,18 +1,19 @@
 name: Build
 
-# Per-arch release build of the binary. On pushes/PRs it's a smoke build that
-# catches release-only breakage early; on a release tag (cut by release.yml via
-# the GH_PAT, so the tag push actually fires this workflow) it attaches the
-# platform binaries to the GitHub Release.
+# Per-arch release build of the binary. On pull requests into master (the merge of
+# develop and the release PR) it's a smoke build that catches release-only
+# breakage before a release; on a release tag (cut by release.yml via the GH_PAT,
+# so the tag push actually fires this workflow) it attaches the platform binaries
+# to the GitHub Release. ci.yml builds and tests everything else.
 #
 # `cross` carries the target C toolchain that bundled SQLite needs for the linux
 # gnu/musl + aarch64 builds. macOS/Windows build natively with cargo.
 
 on:
   push:
-    branches: [master]
     tags: ['*.*.*']
   pull_request:
+    branches: [master]
   workflow_dispatch:
 
 permissions:
@@ -22,6 +23,11 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
+
+# A new push to a pull request cancels its outdated run; every push to a branch runs on its own.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:

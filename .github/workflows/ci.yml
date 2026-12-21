@@ -11,6 +11,11 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
 
+# A new push to a pull request cancels its outdated run; every push to a branch runs on its own.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   fmt:
     name: Format

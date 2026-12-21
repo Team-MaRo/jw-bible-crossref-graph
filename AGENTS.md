@@ -125,5 +125,7 @@ Localisation lives in `i18n/<lang>.yaml` (parsed by `src/strings.rs`).
   seconds; that's expected. The HTML keeps only the ~7.5k Old↔New chords interactive (the
   background is a raster).
 - **Releases**: `release-please` (config in `.github/`) drives versioning from Conventional
-  Commits; the `Release` workflow builds the 7 platform binaries with `cross` and uploads them.
+  Commits; on the release tag, the `Build` workflow builds the 7 platform binaries (`cross` for
+  Linux) and uploads them. It also runs on pull requests into `master` as a check before a
+  release; `CI` covers everything else.
   `Cargo.lock` is committed (this is a binary).
