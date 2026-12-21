@@ -70,9 +70,18 @@ Codespaces** — a Rust image with everything ready. Then `cargo run --release -
 ## Step 1 — Get the Bible file
 
 The graphic is built from the **New World Translation Study Bible** publication file,
-`nwtsty_X.jwpub`. `nwtsty` is its symbol; the `_X` marks the encrypted/packaged variant.
+`nwtsty_X.jwpub`. `nwtsty` is its symbol; `X` is jw.org's code for German (`E` is English).
 
-How to obtain it:
+From the command line, jw.org's download API gives the current file's address:
+
+```bash
+curl -L -o nwtsty_X.jwpub "$(curl -s 'https://b.jw-cdn.org/apis/pub-media/GETPUBMEDIALINKS?output=json&pub=nwtsty&fileformat=JWPUB&langwritten=X' | jq -r '.files.X.JWPUB[0].file.url')"
+```
+
+Replace both `X` with `E` for the English edition. The same answer carries the file's MD5
+checksum (`.files.X.JWPUB[0].file.checksum`).
+
+Or in the browser:
 
 1. Go to **<https://www.jw.org/de/bibliothek/bibel/>** (jw.org → Bibliothek → Bibel).
 2. Open the **Studienausgabe** (Study Bible) and use the **download / Herunterladen** option,
